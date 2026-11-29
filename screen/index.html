@@ -420,25 +420,35 @@ function ytApi(cb){
   setTimeout(function(){if(ytLoading&&!(window.YT&&YT.Player))flush(false);},15000);
 }
 function playYouTube(root,s){
-  var done=false,started=false;
-  function fin(why){if(done||root._gone)return;done=true;lastVideo=hhmm(new Date())+' '+why+' (יוטיוב)';advance();}
+  // מ-29.11.2026 (ערב): iframe משלנו עם allow="autoplay" – בלי ההרשאה הזו דפדפן חוסם קול בתוך iframe של אתר אחר.
+  // "sound":false בשקופית = מתנגן בלי קול מההתחלה. אחרת: מנסים עם קול; אם לא התחיל תוך 3 שניות – בלי קול.
+  var done=false,started=false,snd=s.sound!==false,how='';
+  function fin(why){if(done||root._gone)return;done=true;lastVideo=hhmm(new Date())+' '+why+(how?' · '+how:'')+' (יוטיוב)';advance();}
   schedule((Number(s.seconds)||240)*1000);
   if(audio&&!audio.paused){try{audio.pause();}catch(e){}musicHeld=true;}
   if(navigator.onLine===false){setTimeout(function(){fin('דילג: אין אינטרנט');},800);return;}
   ytApi(function(ok){
     if(root._gone||done)return;
     if(!ok){fin('דילג: יוטיוב לא נטען');return;}
-    var host=el('div');root.appendChild(host);
-    root._p=new YT.Player(host,{videoId:s.id,width:'100%',height:'100%',
-      playerVars:{autoplay:1,controls:0,rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,disablekb:1,fs:0},
+    var f=el('iframe');
+    f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
+    f.setAttribute('title','סרטון');
+    f.src='https://www.youtube.com/embed/'+s.id+'?enablejsapi=1&autoplay=1&mute='+(snd?0:1)+
+      '&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0'+
+      '&origin='+encodeURIComponent(location.origin);
+    root.appendChild(f);
+    root._p=new YT.Player(f,{
       events:{
         onReady:function(e){
-          try{e.target.unMute();e.target.setVolume(100);e.target.playVideo();}catch(x){}
+          try{if(snd){e.target.unMute();e.target.setVolume(100);}else e.target.mute();e.target.playVideo();}catch(x){}
+          try{e.target.unloadModule('captions');e.target.unloadModule('cc');}catch(x){}   // בלי כתוביות
           setTimeout(function(){if(!done&&!started&&!root._gone){try{e.target.mute();e.target.playVideo();}catch(x){}}},3000);
         },
         onStateChange:function(e){
           if(e.data===0)fin('התנגן עד הסוף');
-          if(e.data===1){started=true;
+          if(e.data===1){
+            if(!started){started=true;try{how=e.target.isMuted()?(snd?'בלי קול – המכשיר חסם קול':'בלי קול (לפי ההגדרה)'):'עם קול';}catch(x){}
+              lastVideo=hhmm(new Date())+' מתנגן · '+how+' (יוטיוב)';}
             if(!s.seconds){var d=e.target.getDuration(),c=e.target.getCurrentTime();if(d>0)schedule((d-c)*1000+20000);}}
         },
         onError:function(e){setTimeout(function(){fin('דילג: שגיאת יוטיוב '+e.data+(e.data===101||e.data===150?' – הסרטון חסום להטמעה':''));},1000);}
@@ -453,7 +463,7 @@ function playVideo(v,s){
   v.addEventListener('ended',function(){fin('התנגן עד הסוף');});
   v.addEventListener('error',function(){var c=v.error&&v.error.code;setTimeout(function(){fin('דילג: הקובץ לא נטען'+(c?' (שגיאה '+c+(c===4?' – פורמט שהמכשיר לא מנגן':c===2?' – ניתוק רשת':'')+')':''));},1000);});
   if(audio&&!audio.paused){try{audio.pause();}catch(e){}musicHeld=true;}
-  v.muted=false;v.volume=1;
+  v.muted=s.sound===false;v.volume=1;                // "sound":false = בלי קול
   var p=v.play();
   if(p&&p['catch'])p['catch'](function(){v.muted=true;var q=v.play();if(q&&q['catch'])q['catch'](function(){setTimeout(function(){fin('דילג: המכשיר חסם הפעלת סרטון');},1000);});});
 }
