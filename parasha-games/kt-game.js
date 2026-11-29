@@ -10,7 +10,8 @@
      KT.ok(1, key) – עם מזהה שאלה: במשחק שאפשר לחזור בו על שיעור, שאלה שכבר נענתה נכון לא נותנת שוב נקודות.
      KT.bad()    – טעות (צליל עדין ומילת עידוד; לא מוריד נקודות).
      KT.init({..., quiet: true}) – נְקֻדּוֹת, רִשּׁוּם וְלוּחַ בְּלִי צְלִילִים וּמַחְמָאוֹת שֶׁל הַשִּׁכְבָה (לְמִשְׂחָק שֶׁיֵּשׁ לוֹ מִשֶּׁלּוֹ).
-     KT.end()    – סוף המשחק: שומר את הנקודות בשרת ופותח את לוח המצטיינים. אחרי end, ה-ok הבא פותח סבב חדש.
+     KT.stage()  – סוף שלב (29.11.2026): תרועה, קונפטי ומחמאה. במשחק ישן נקרא לבד דרך showLessonSummary וכו' (hookStages).
+     KT.end()    – סוף המשחק: זיקוקים, קונפטי, מחמאה לפי הציון; שומר את הנקודות בשרת ופותח את לוח המצטיינים. אחרי end, ה-ok הבא פותח סבב חדש.
    הדף לא נשבר אם הקובץ לא נטען: במשחקים קוראים ל-window.KT && KT.ok(). */
 (function () {
   var API_URL = "https://script.google.com/macros/s/AKfycbwxMBxKv7Cl1DvmuBsfnfexPr9FHRNBD6GU-vyRNRHeBsTyxfi99rU9CMPocAT291Na/exec";
@@ -47,11 +48,112 @@
       });
     } catch (e) {}
   }
+  /* פַּעֲמוֹן (29.11.2026, הַמִּשְׁתַּמֵּשׁ: "עַל תְּשׁוּבָה נְכוֹנָה צְלִיל יָפֶה"): צְלִיל עִם הַרְמוֹנִיּוֹת שֶׁדּוֹעֵךְ לְאַט, בִּמְקוֹם צַפְצוּף */
+  function bell(freqs, step, vol) {
+    if (muted()) return;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended" && ac.resume) ac.resume();
+      var t0 = ac.currentTime + 0.01;
+      freqs.forEach(function (f, i) {
+        var t = t0 + i * step;
+        [[1, 1, 0.9], [2, 0.32, 0.5], [3.01, 0.1, 0.3]].forEach(function (h) {
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = "sine"; o.frequency.value = f * h[0]; o.connect(g); g.connect(ac.destination);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((vol || 0.2) * h[1], t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + h[2]);
+          o.start(t); o.stop(t + h[2] + 0.05);
+        });
+      });
+    } catch (e) {}
+  }
   var SCALE = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319, 1397, 1568];
   function soundStreak(n) {
-    if (n >= 10 && n % 10 === 0) { tone([523, 659, 784, 1047, 1319, 1047, 1319, 1568], 0.12); return; }
-    var m = Math.min(n, 9), k = Math.min(m + 1, 9), base = Math.min(m - 1, 3);
-    tone(SCALE.slice(base, base + k), Math.max(0.07, 0.14 - m * 0.008));
+    if (n >= 10 && n % 10 === 0) { bell([523, 659, 784, 1047, 1319, 1047, 1319, 1568], 0.1, 0.2); return; }
+    var m = Math.min(n, 9), k = Math.min(m + 1, 5), base = Math.min(m - 1, 6);
+    bell(SCALE.slice(base, base + Math.max(2, k)), Math.max(0.06, 0.11 - m * 0.005));
+  }
+  /* סוֹף שָׁלָב (29.11.2026): תְּרוּעָה וְאַחֲרֶיהָ נִצְנוּץ שֶׁל פַּעֲמוֹנִים – גָּדוֹל וּמְיֻחָד יוֹתֵר מִתְּשׁוּבָה */
+  function soundStage() {
+    var G4 = 392, C5 = 523, E5 = 659, G5 = 784, C6 = 1047, E6 = 1319, G6 = 1568;
+    song([[[C5, G4], .11], [[C5, G4], .11], [[C5, G4], .11], [[E5, C5], .34], [[G5, E5], .13], [[E5, C5], .13], [[C6, G5, E5], .9]]);
+    setTimeout(function () { bell([C6, E6, G6, 2093, G6, 2093], 0.07, 0.12); }, 1000);
+  }
+  /* זִקּוּקִים (סוֹף הַמִּבְחָן): פִּצּוּץ עָמֹק וְאַחֲרָיו נִפְצוּצִים קְטַנִּים */
+  function pop(at, big) {
+    var len = big ? 0.5 : 0.22, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * len), ac.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, big ? 2.5 : 5);
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = "lowpass"; f.frequency.value = big ? 1500 : 5000;
+    s.buffer = buf; s.connect(f); f.connect(g); g.connect(ac.destination);
+    g.gain.value = big ? 0.45 : 0.12; s.start(ac.currentTime + at);
+  }
+  function soundFireworks(n) {
+    if (muted()) return;
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      for (var k = 0; k < (n || 6); k++) {
+        var at = 0.4 + k * 0.6 + Math.random() * 0.25; pop(at, true);
+        for (var j = 0; j < 6; j++) pop(at + 0.12 + Math.random() * 0.4, false);
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- קוֹנְפֶטִי וְזִקּוּקִים עַל הַמָּסָךְ (29.11.2026) ---------- */
+  var FX = null, FX_COL = ["#ff5e7e", "#ffd23f", "#7b5cff", "#3ec7a6", "#ff9a3c", "#4fc3f7", "#ffffff", "#ff7af6"];
+  function fxLayer() {
+    if (FX && FX.c.isConnected) return FX;
+    var c = document.createElement("canvas");
+    c.setAttribute("aria-hidden", "true");
+    c.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:9996";
+    document.body.appendChild(c);
+    FX = { c: c, x: c.getContext("2d"), p: [], run: false };
+    return FX;
+  }
+  function addP(p) { var f = fxLayer(); if (f.p.length < 1400) f.p.push(p); }
+  function burst(x, y, n, speed, kind) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.65);
+      addP({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (kind === "conf" ? speed * 0.45 : 0), life: 1,
+        decay: kind === "conf" ? 0.005 + Math.random() * 0.004 : 0.012 + Math.random() * 0.01,
+        col: FX_COL[Math.floor(Math.random() * FX_COL.length)], s: kind === "conf" ? 7 + Math.random() * 6 : 2.2 + Math.random() * 2,
+        kind: kind, rot: Math.random() * 6, vr: Math.random() * 0.3 - 0.15 });
+    }
+    animate();
+  }
+  function rain(n) {
+    for (var i = 0; i < n; i++) addP({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.6, vx: Math.random() * 2 - 1,
+      vy: 2 + Math.random() * 3, life: 1.6, decay: 0.003, col: FX_COL[Math.floor(Math.random() * FX_COL.length)], s: 7 + Math.random() * 7,
+      kind: "conf", rot: Math.random() * 6, vr: Math.random() * 0.3 - 0.15 });
+    animate();
+  }
+  function fireworks(ms) {
+    var t0 = Date.now();
+    (function shot() {
+      burst(innerWidth * (0.12 + Math.random() * 0.76), innerHeight * (0.1 + Math.random() * 0.35), 70, 6.5, "fw");
+      if (Date.now() - t0 < ms) setTimeout(shot, 320 + Math.random() * 380);
+    })();
+  }
+  function animate() {
+    var f = FX; if (!f || f.run) return; f.run = true;
+    function frame() {
+      var c = f.c, w = innerWidth, h = innerHeight, r = window.devicePixelRatio || 1, x = f.x;
+      if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+      x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h);
+      f.p = f.p.filter(function (p) {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life -= p.decay;
+        if (p.kind === "conf") { p.vx *= 0.985; p.vy = Math.min(p.vy + 0.09, 4.2); p.x += Math.sin(p.rot) * 0.6; }
+        else { p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.07; }
+        if (p.life <= 0 || p.y > h + 30) return false;
+        x.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6)); x.fillStyle = p.col;
+        if (p.kind === "conf") { x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }
+        else { x.beginPath(); x.arc(p.x, p.y, p.s, 0, 6.3); x.fill(); }
+        return true;
+      });
+      x.globalAlpha = 1;
+      if (f.p.length) requestAnimationFrame(frame); else { f.run = false; x.clearRect(0, 0, w, h); }
+    }
+    requestAnimationFrame(frame);
   }
   function soundBad() { tone([330, 262], 0.18); }
   function song(seq) {
@@ -101,6 +203,16 @@
     "כָּל פָּסוּק שֶׁאַתָּה מַכִּיר הוּא עוֹד שְׁבִיל קָטָן אֶל הַשֵּׁם 🛤️",
     "בְּשַׁבָּת תּוּכַל לְסַפֵּר אֶת זֶה לְכֻלָּם סְבִיב הַשֻּׁלְחָן! 🕯️",
     "מִי שֶׁלּוֹמֵד תּוֹרָה – מַכִּין מַתָּנָה לְהַשֵּׁם 🎀"];
+  var STAGE_OK = ["🎉 סִיַּמְתָּ שָׁלָב, {n}! מַמְשִׁיכִים לַשָּׁלָב הַבָּא 🚀", "🏅 עוֹד שָׁלָב שָׁלֵם מֵאֲחוֹרֶיךָ, {n}! אַתָּה עוֹלֶה וּמִתְעַלֶּה",
+    "🌟 עוֹד שָׁלָב בַּמַּסָּע, {n}! הַשֵּׁם שָׂמֵחַ בְּכָל צַעַד שֶׁלְּךָ", "👑 אַלּוּף, {n}! הַשָּׁלָב הֻשְׁלַם בְּהַצְלָחָה",
+    "💎 כָּל הַכָּבוֹד, {n}! עוֹד שָׁלָב שֶׁל תּוֹרָה נִכְנַס לַלֵּב", "🔥 אֵיזֶה כֹּחַ, {n}! עָבַרְתָּ אֶת הַשָּׁלָב כְּמוֹ גִּבּוֹר"];
+  var STAGE_SOFT = ["💪 סִיַּמְתָּ אֶת הַשָּׁלָב, {n}! בַּפַּעַם הַבָּאָה זֶה יֵלֵךְ עוֹד יוֹתֵר טוֹב",
+    "🌱 הַשָּׁלָב נִגְמַר – וְכָל מָה שֶׁלָּמַדְתָּ נִשְׁאָר אִתְּךָ, {n}!"];
+  var END_TOP = ["🏆 מֻשְׁלָם! אַתָּה תַּלְמִיד חָכָם אֲמִתִּי", "👑 וָאוּ! כִּמְעַט בְּלִי טָעֻיּוֹת – פָּשׁוּט מַדְהִים",
+    "💎 אַלּוּף הָאַלּוּפִים! יָדַעְתָּ אֶת הַחֹמֶר עַל בֻּרְיוֹ", "🚀 הֶשֵּׂג עָנָק! אֶפְשָׁר לִהְיוֹת גֵּאִים בְּךָ"];
+  var END_GOOD = ["🌟 עֲבוֹדָה נֶהְדֶּרֶת! רוֹאִים שֶׁלָּמַדְתָּ בֶּאֱמֶת", "🎯 יָפֶה מְאוֹד! עוֹד קְצָת וְאַתָּה מֻשְׁלָם",
+    "💪 כֹּל הַכָּבוֹד! הִשְׁקַעְתָּ וְהִצְלַחְתָּ"];
+  var END_TRY = ["💪 סִיַּמְתָּ אֶת כָּל הַמִּשְׂחָק – זֶה כְּבָר הֶשֵּׂג גָּדוֹל!", "🌱 כָּל הַכָּבוֹד שֶׁהִתְמַדְתָּ עַד הַסּוֹף! בַּסִּבּוּב הַבָּא תִּשְׁבֹּר שִׂיא"];
   var OOPS = ["לֹא בְּדִיּוּק, {n}... 🤔", "כִּמְעַט, {n}! 🌱", "נַסֵּה שׁוּב, {n} 💡", "הַשְּׁאֵלָה הַזֹּאת קְצָת מְאַתְגֶּרֶת 🧩"];
   var LOVE_BAD = ["גַּם כְּשֶׁטּוֹעִים – לוֹמְדִים! הַשֵּׁם אוֹהֵב אוֹתְךָ 💛",
     "הַשֵּׁם רוֹאֶה אֶת הַמַּאֲמָץ שֶׁלְּךָ – וְהוּא שָׂמֵחַ בּוֹ 💛",
@@ -175,7 +287,13 @@
     ".ktOv .lnk{margin-top:8px;background:none;border:0;color:#6b6385;font:inherit;text-decoration:underline;cursor:pointer}.ktOv .msg{color:#c0392b;font-weight:700;min-height:1.3em}.ktOv .note{font-size:.86em;color:#6b6385;margin-top:10px}" +
     ".ktOv ol{margin:0;padding-inline-start:26px;text-align:right}.ktOv li{padding:3px 0;border-bottom:1px dashed #eee}.ktOv li.me{background:#fff6c2;font-weight:800;border-radius:8px}.ktOv li .p{float:left;font-weight:800;color:#7b5cff}.ktOv li .c{color:#6b6385;font-size:.85em}" +
     ".ktOv .big{font-size:2em;font-weight:900;color:#b7791f;margin:4px 0}.ktOv .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}.ktOv .row a,.ktOv .row button{border:0;border-radius:14px;padding:10px 18px;font:inherit;font-weight:800;color:#fff;background:#7b5cff;cursor:pointer;text-decoration:none}.ktOv .row .alt{background:#efeaff;color:#4b32c3}" +
-    "@media (max-width:520px){#ktBar>*{font-size:12px;padding:4px 9px;min-height:28px}#ktToast{font-size:15px;top:46px}}";
+    "#ktToast.stage{background:linear-gradient(135deg,#fff4c2,#ffe1f1 55%,#e6dcff);color:#4a2380;border:3px solid #f5b300;font-size:20px;padding:16px 22px}" +
+    "#ktToast.stage.on{animation:ktBounce .6s ease-out}@keyframes ktBounce{0%{transform:translateX(-50%) scale(.5)}60%{transform:translateX(-50%) scale(1.12)}100%{transform:translateX(-50%) scale(1)}}" +
+    ".ktOv .cele{font-size:2.1em;margin:2px 0 6px;letter-spacing:4px}.ktOv .cele span{display:inline-block;animation:ktJump 1.1s ease-in-out infinite}" +
+    ".ktOv .cele span:nth-child(2){animation-delay:.15s}.ktOv .cele span:nth-child(3){animation-delay:.3s}.ktOv .cele span:nth-child(4){animation-delay:.45s}.ktOv .cele span:nth-child(5){animation-delay:.6s}" +
+    "@keyframes ktJump{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-12px) rotate(-8deg)}70%{transform:translateY(0) rotate(6deg)}}" +
+    ".ktOv .praise{font-size:1.18em;font-weight:800;color:#5a2a82;background:linear-gradient(135deg,#fff4c2,#ffe1f1);border-radius:16px;padding:10px 12px;margin:8px 0}" +
+    "@media (max-width:520px){#ktBar>*{font-size:12px;padding:4px 9px;min-height:28px}#ktToast{font-size:15px;top:46px}#ktToast.stage{font-size:17px}}";
 
   var REG_HTML = '<div class="rb"><h2>👋 שָׁלוֹם וּבְרוּכִים הַבָּאִים!</h2><p class="sub">לִפְנֵי שֶׁמַּתְחִילִים – מִי אַתֶּם?</p>' +
     '<label for="ktName">הַשֵּׁם שֶׁלִּי</label><input id="ktName" maxlength="30" autocomplete="off" placeholder="שֵׁם פְּרָטִי וְשֵׁם מִשְׁפָּחָה">' +
@@ -258,7 +376,7 @@
     if (!R.started) { R.started = true; ping("start"); }
     n = Math.max(1, Math.round(Number(n) || 1));
     if (key != null) { R.seen = R.seen || {}; if (R.seen[key]) n = 0; else R.seen[key] = 1; }
-    R.pts += PER_RIGHT * n; if (n) R.right++; R.answered++; R.streak++;
+    R.pts += PER_RIGHT * n; if (n) R.right++; R.answered++; R.streak++; S.right++;
     if (G.quiet) { drawBar(); return; }   // quiet (27.11.2026, מִשְׂחֲקֵי סֵדֶר הַתְּמוּנוֹת): נְקֻדּוֹת בִּלְבַד – לַמִּשְׂחָק יֵשׁ מַחְמָאוֹת וּצְלִילִים מִשֶּׁלּוֹ
     soundStreak(R.streak);
     var head = R.answered < FB_OK.length ? FB_OK[R.answered] : draw("ok10", FB_OK_10);
@@ -285,10 +403,44 @@
   function bad() {
     newRunIfEnded();
     if (!R.started) { R.started = true; ping("start"); }
-    R.answered++; R.streak = 0;
+    R.answered++; R.streak = 0; S.bad++;
     if (G.quiet) return;
     soundBad();
     toast("bad", "<b>" + nm(draw("oops", OOPS)) + "</b><small>" + draw("lovebad", LOVE_BAD) + "</small>", 2400);
+  }
+  /* סוֹף שָׁלָב (29.11.2026, הַמִּשְׁתַּמֵּשׁ: "שֶׁמְּסַיְּמִים שָׁלָב צְלִיל יוֹתֵר גָּדוֹל וּמְיֻחָד"): KT.stage() – תְּרוּעָה, קוֹנְפֶטִי וּמַחְמָאָה.
+     מִשְׂחָק יָשָׁן שֶׁלֹּא קוֹרֵא לָהּ: hookStages() עוֹטֶפֶת אֶת פּוּנְקְצִיּוֹת סוֹף הַשָּׁלָב הַמֻּכָּרוֹת שֶׁלּוֹ (showLessonSummary …). */
+  var S = { right: 0, bad: 0, t: 0 };
+  function stage(label) {
+    var now = Date.now();
+    if (R.ended || now - S.t < 2500) return;   // אוֹתוֹ שָׁלָב שֶׁנִּקְרָא פַּעֲמַיִם
+    S.t = now;
+    var good = S.right > 0 && S.right >= S.bad; S.right = S.bad = 0;
+    if (good) { if (!G.quiet) soundStage(); burst(innerWidth / 2, innerHeight * 0.32, 130, 8.5, "conf"); }
+    else if (!G.quiet) bell([523, 659, 784], 0.12, 0.16);
+    if (!G.quiet || good) toast("stage", "<b>" + nm(draw(good ? "stg" : "stgs", good ? STAGE_OK : STAGE_SOFT)) + "</b>" +
+      (label ? "<small>" + esc(label) + "</small>" : ""), 3800);
+  }
+  var STAGE_FN = ["showLessonSummary", "showLessonResult", "showLessonComplete", "screenLessonSummary", "showMissionComplete",
+    "showLevelComplete", "levelComplete", "completeLevel", "endLevel", "showStageComplete", "stageComplete"];
+  var GAME_SND = ["playSound", "playVictorySound", "playCompleteSound", "soundWin", "playWin", "playComplete", "playFinishSound", "playGenComplete"];
+  function hookStages() {
+    STAGE_FN.forEach(function (fn) {
+      var orig = window[fn];
+      if (typeof orig !== "function" || orig.ktHooked) return;
+      var w = function () {   // צְלִיל הַסִּיּוּם שֶׁל הַמִּשְׂחָק עַצְמוֹ מֻשְׁתָּק בִּזְמַן הַקְּרִיאָה – כְּדֵי שֶׁלֹּא יִתְנַגְּשׁוּ שְׁתֵּי מַנְגִּינוֹת
+        var saved = {};
+        GAME_SND.forEach(function (s) { if (typeof window[s] === "function") { saved[s] = window[s]; window[s] = function () {}; } });
+        try { return orig.apply(this, arguments); }
+        finally { for (var s in saved) window[s] = saved[s]; stage(); }
+      };
+      w.ktHooked = true;
+      try { window[fn] = w; } catch (e) {}
+    });
+  }
+  function praiseEnd() {
+    var acc = R.answered ? R.right / R.answered : 1;
+    return draw(acc >= 0.9 ? "e1" : acc >= 0.6 ? "e2" : "e3", acc >= 0.9 ? END_TOP : acc >= 0.6 ? END_GOOD : END_TRY);
   }
   function li(r, v, mine) {
     return '<li class="' + (mine ? "me" : "") + '"><span class="p">' + v + "</span>" + esc(r.name || r.cls) + ' <span class="c">' +
@@ -310,7 +462,9 @@
   function openBoard(isEnd, sendMsg) {
     var m = me(), tp = total(), b = badge(tp), h = "";
     if (isEnd) {
-      h += "<h2>🎉 " + (m.name ? "כָּל הַכָּבוֹד, " + esc(m.name) + "!" : "כָּל הַכָּבוֹד!") + "</h2>" +
+      h += '<div class="cele"><span>🎉</span><span>⭐</span><span>🏆</span><span>⭐</span><span>🎉</span></div>' +
+        "<h2>" + (m.name ? "כָּל הַכָּבוֹד, " + esc(m.name) + "!" : "כָּל הַכָּבוֹד!") + "</h2>" +
+        '<div class="praise">' + praiseEnd() + "<br><small>" + draw("love", LOVE_OK) + "</small></div>" +
         '<div class="big">⭐ ' + R.pts + " נְקֻדּוֹת</div>" +
         '<p class="sub">' + R.right + " תְּשׁוּבוֹת נְכוֹנוֹת בַּמִּשְׂחָק" + (G.title ? " \"" + esc(G.title) + "\"" : "") + "</p>" +
         '<p class="sub" id="ktSend">' + (sendMsg || "") + "</p>";
@@ -329,12 +483,14 @@
   }
   function end(delay) {   // הַמָּסָךְ שֶׁל הַמִּשְׂחָק עַצְמוֹ נִרְאֶה רֶגַע, וְאָז נִפְתָּח הַלּוּחַ
     if (R.ended) return;
+    var afterStage = Date.now() - S.t < 2500 ? 1500 : 0;   // הַשָּׁלָב הָאַחֲרוֹן נִגְמַר הָרֶגַע: קֹדֶם הַתְּרוּעָה שֶׁלּוֹ, אַחַר כָּךְ הַזִּקּוּקִים
     R.ended = true;
-    setTimeout(endNow, delay == null ? 1500 : delay);
+    setTimeout(endNow, (delay == null ? 1500 : delay) + afterStage);
   }
   function endNow() {
     var m = me();
-    if (!G.quiet) soundGrand();
+    if (!G.quiet) { soundGrand(); soundFireworks(7); }   // סוֹף הַמִּבְחָן (29.11.2026): מַנְגִּינָה, זִקּוּקִים, קוֹנְפֶטִי וּמַחְמָאוֹת
+    try { rain(170); fireworks(4500); } catch (e) {}
     ping("end");
     if (!real(m)) { openBoard(true, "✍️ כְּדֵי לְהִכָּנֵס לְלוּחַ הַמְּצֻיָּנִים – הוֹסִיפוּ כִּתָּה וּבֵית סֵפֶר (👤 לְמַעְלָה)."); return; }
     if (!R.pts) { openBoard(true, ""); return; }
@@ -360,7 +516,9 @@
     G.praise = o && o.praise;   // {at:[0,10,…], tiers:[[…],[…]]} – מַחְמָאוֹת מִשֶּׁלָּהּ, בִּמְקוֹם FB_OK (מִשְׂחֲקֵי הַשַּׁ"ס: shas-games/praise.js)   // משחק מחוץ לפרשה (כמו ketuvim/): לאן מוביל "לכל המשחקים"
     var go = function () { if (!$("ktBar")) build(); drawBar(); fetchBase(); if (!me().name) openReg(); };
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+    hookStages(); window.addEventListener("load", hookStages);   // פּוּנְקְצִיּוֹת שֶׁל סְקְרִיפְּט שֶׁנִּטְעַן אַחֲרֵי הַ-init
   }
-  window.KT = { init: init, ok: ok, bad: bad, end: end, openReg: openReg, grand: soundGrand, tone: tone,  points: function () { return R.pts; }, api: API_URL,
+  window.KT = { init: init, ok: ok, bad: bad, end: end, stage: stage, openReg: openReg, grand: soundGrand, tone: tone, bell: bell,
+    fireworks: function (ms) { soundFireworks(); rain(120); fireworks(ms || 3000); }, points: function () { return R.pts; }, api: API_URL,
     name: function () { return me().name || ""; } };   // name: לְמִלּוּי שְׂדֵה הַשֵּׁם שֶׁל מִשְׂחָק יָשָׁן (תְּעוּדָה)
 })();
