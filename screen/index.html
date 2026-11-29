@@ -158,6 +158,54 @@ function mins(t){var m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1]
 
 function parseCfg(text){try{return normalize(JSON.parse(text));}catch(e){return null;}}
 
+// ---------- עותק מקומי של סרטונים ותמונות (29.11.2026) ----------
+// בבית הספר יש ניתוקים מהאינטרנט. סרטון שמנוגן ישר מהרשת נעצר בניתוק והמסך מדלג עליו.
+// לכן כל סרטון ותמונה מהתוכן יורדים פעם אחת במלואם ברקע, נשמרים בזיכרון המכשיר (Cache Storage),
+// ומוצגים משם. כשמחליפים קובץ באתר הניהול, הישן נמחק מהזיכרון. בלי Cache Storage – מהרשת כמו קודם.
+var MC='kol-screen-media-v1',local={},mWant=[],mBusy=false,mErr='',mRetryAt=0,lastVideo='עוד לא הוצג סרטון';
+function L(src){return local[src]||src;}
+function mediaOf(c){
+  var a=[],seen={};
+  function add(l){l.forEach(function(x){if(x.src&&(x.type==='video'||x.type==='image'||x.type==='image-text')&&!seen[x.src]){seen[x.src]=1;a.push(x);}});}
+  add(c['default']);c.breaks.forEach(function(b){add(b.slides);});
+  a.sort(function(x,y){return (y.type==='video')-(x.type==='video');});   // סרטונים קודם: הם אלה שנעצרים בניתוק
+  return a.map(function(x){return x.src;});
+}
+function syncMedia(){
+  if(!cfg||!window.caches||mBusy)return;
+  mWant=mediaOf(cfg);mBusy=true;mRetryAt=0;
+  caches.open(MC).then(function(cache){
+    return cache.keys().then(function(reqs){                      // מה שכבר לא בתוכן – נמחק מהזיכרון
+      reqs.forEach(function(r){if(mWant.indexOf(r.url)<0)cache['delete'](r);});
+      Object.keys(local).forEach(function(u){if(mWant.indexOf(u)<0){URL.revokeObjectURL(local[u]);delete local[u];}});
+    }).then(function(){
+      var i=0;
+      function next(){
+        if(i>=mWant.length)return;
+        var u=mWant[i++];
+        if(local[u])return next();
+        return cache.match(u).then(function(r){
+          if(r)return r;
+          return fetch(u,{cache:'no-store'}).then(function(n){     // הורדה מלאה, בלי Range
+            if(!n.ok)throw new Error('שגיאה '+n.status);
+            return cache.put(u,n.clone()).then(function(){return n;},function(){return n;});
+          });
+        }).then(function(r){return r.blob();}).then(function(b){
+          if(b&&b.size)local[u]=URL.createObjectURL(b);
+        }).then(next,function(e){mErr='הורדה נכשלה ('+((e&&e.message)||'ניתוק')+') – ננסה שוב בעוד דקה';mRetryAt=Date.now()+60000;});
+      }
+      return next();
+    });
+  }).then(function(){mBusy=false;},function(e){mBusy=false;mErr=(e&&e.message)||'אין גישה לזיכרון';mRetryAt=Date.now()+60000;});
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+}
+function mediaWatch(){if(mRetryAt&&Date.now()>mRetryAt&&!mBusy){mRetryAt=0;syncMedia();}}
+function mediaState(){
+  if(!window.caches)return 'אין זיכרון במכשיר – מנגן מהרשת';
+  var n=0;mWant.forEach(function(u){if(local[u])n++;});
+  return n+' מתוך '+mWant.length+(mBusy?' (מוריד…)':'')+(n<mWant.length&&mErr?' · '+mErr:'');
+}
+
 function useCfg(text,c,source){
   cfgSource=source;
   if(text===cfgRaw)return;        // לא השתנה: לא נוגעים במה שמוצג
@@ -168,6 +216,7 @@ function useCfg(text,c,source){
   sc.appendChild(document.createTextNode(cfg.schoolName));
   var sm=document.createElement('small');sm.textContent=SITE;sc.appendChild(sm);
   pickList();
+  mErr='';syncMedia();
 }
 
 function loadConfig(){
@@ -237,7 +286,7 @@ function preload(src,cb){
   im.onload=function(){fin(im.naturalWidth>0);};
   im.onerror=function(){fin(false);};
   setTimeout(function(){fin(false);},12000);
-  im.src=src;
+  im.src=L(src);
 }
 
 function tryShow(i,tries){
@@ -257,12 +306,12 @@ function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=c
 function build(s){
   var root,img,cap,inner;
   if(s.type==='video'){
-    root=el('div','s-image');var v=el('video');v.src=s.src;v.setAttribute('playsinline','');v.preload='auto';root.appendChild(v);
+    root=el('div','s-image');var v=el('video');v.src=L(s.src);v.setAttribute('playsinline','');v.preload='auto';root.appendChild(v);
   }else if(s.type==='image'){
-    root=el('div','s-image');img=el('img');img.alt='';img.src=s.src;root.appendChild(img);
+    root=el('div','s-image');img=el('img');img.alt='';img.src=L(s.src);root.appendChild(img);
   }else if(s.type==='image-text'&&s.src){
     root=el('div','s-imgtext');
-    var pic=el('div','pic');img=el('img');img.alt='';img.src=s.src;pic.appendChild(img);root.appendChild(pic);
+    var pic=el('div','pic');img=el('img');img.alt='';img.src=L(s.src);pic.appendChild(img);root.appendChild(pic);
     if(s.title||s.body){
       cap=el('div','cap');
       if(s.title)cap.appendChild(el('h1','',s.title));
@@ -349,15 +398,16 @@ function stopMedia(layer){
   for(var k=0;k<vs.length;k++){vs[k]._gone=true;try{vs[k].pause();vs[k].removeAttribute('src');vs[k].load();}catch(e){}}
 }
 function playVideo(v,s){
-  var done=false,fin=function(){if(done||v._gone)return;done=true;advance();};
+  var done=false,fin=function(why){if(done||v._gone)return;done=true;
+    lastVideo=hhmm(new Date())+' '+why+(local[s.src]?' (מהזיכרון)':' (מהרשת)');advance();};
   schedule((Number(s.seconds)||240)*1000);
   v.addEventListener('loadedmetadata',function(){if(!s.seconds&&v.duration>0&&isFinite(v.duration))schedule(v.duration*1000+5000);});
-  v.addEventListener('ended',fin);
-  v.addEventListener('error',function(){setTimeout(fin,1000);});
+  v.addEventListener('ended',function(){fin('התנגן עד הסוף');});
+  v.addEventListener('error',function(){var c=v.error&&v.error.code;setTimeout(function(){fin('דילג: הקובץ לא נטען'+(c?' (שגיאה '+c+(c===4?' – פורמט שהמכשיר לא מנגן':c===2?' – ניתוק רשת':'')+')':''));},1000);});
   if(audio&&!audio.paused){try{audio.pause();}catch(e){}musicHeld=true;}
   v.muted=false;v.volume=1;
   var p=v.play();
-  if(p&&p['catch'])p['catch'](function(){v.muted=true;var q=v.play();if(q&&q['catch'])q['catch'](function(){setTimeout(fin,1000);});});
+  if(p&&p['catch'])p['catch'](function(){v.muted=true;var q=v.play();if(q&&q['catch'])q['catch'](function(){setTimeout(function(){fin('דילג: המכשיר חסם הפעלת סרטון');},1000);});});
 }
 function musicBack(){
   if(!musicHeld)return;musicHeld=false;
@@ -404,6 +454,7 @@ function tick(){
   if(k!==dateKey){dateKey=k;document.getElementById('hdate').textContent=hebDate(d);}
   pickList();
   musicWatch();
+  mediaWatch();
   dailyReload();
   if(TEST)showTest(d);
 }
@@ -433,6 +484,8 @@ function showTest(d){
     '\nרענון התוכן הבא בעוד: '+Math.floor(left/60)+':'+two(left%60)+
     '\nטעינה אחרונה: '+lastLoad+
     '\nמקור התוכן: '+cfgSource+
+    '\nקבצים בזיכרון המכשיר: '+mediaState()+
+    '\nסרטון אחרון: '+lastVideo+
     '\nמנגינה: '+mState+(audio&&mList.length&&!audio.paused?' ('+Math.floor(audio.currentTime)+' שנ׳)':'');
 }
 
