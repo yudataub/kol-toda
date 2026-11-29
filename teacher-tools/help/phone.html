@@ -64,6 +64,8 @@ label.chk{display:flex;gap:6px;align-items:center;margin:8px 0;color:var(--mut);
 #row{display:flex;gap:8px;align-items:flex-end}
 #row textarea{min-height:46px;max-height:130px}
 #pick{display:none;margin:6px 0;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px}
+#shothelp{display:none;margin:6px 0;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:10px;font-size:16px}
+#shothelp ol{padding-inline-start:22px;margin:.4em 0 .6em}#shothelp li{margin-bottom:5px}
 #pick img{max-width:100%;max-height:200px;display:block;margin-bottom:6px;border-radius:6px}
 .sig{font-size:13px;color:var(--mut);text-align:center;padding:10px 6px 0}
 </style>
@@ -116,9 +118,20 @@ label.chk{display:flex;gap:6px;align-items:center;margin:8px 0;color:var(--mut);
 <div id="chat"></div>
 <div id="bottom">
   <div id="pick"><img id="pickimg" alt=""><button class="btn" id="picksend">שלח את התמונה</button> <button class="btn ghost" id="pickcancel">בטל</button></div>
+  <div id="shothelp">
+    <b>📸 איך שולחים צילום מסך</b>
+    <ol>
+      <li>עוברים למסך שבו רואים את הבעיה.</li>
+      <li id="shotkeys">לוחצים יחד, לחיצה קצרה, על <b>כפתור ההפעלה</b> ועל <b>כפתור הנמכת הקול</b>. המסך מהבהב והצילום נשמר בגלריה.</li>
+      <li>חוזרים לדף הזה, לוחצים כאן על "בחר את הצילום", בוחרים אותו ולוחצים "שלח את התמונה".</li>
+    </ol>
+    <div style="color:var(--mut);font-size:14px;margin-bottom:8px">כש-AnyDesk מחובר אין צורך בצילום: לוחצים על "👀 הסתכל על המסך שלי" והרב רואה את המסך בשידור חי. סרטון אי אפשר לשלוח מכאן.</div>
+    <button class="btn" id="shotpick">בחר את הצילום</button> <button class="btn ghost" id="shotclose">סגור</button>
+  </div>
   <div id="bar">
     <button class="ic" id="mic" title="הקלדה בקול">🎤</button>
-    <button class="ic" id="photo" title="שליחת תמונה או צילום מסך מהגלריה">🖼️</button>
+    <button class="ic wide" id="photo" title="שליחת תמונה או צילום מסך מהגלריה">🖼️ תמונה או צילום מסך</button>
+    <button class="ic" id="shothow" title="איך מצלמים מסך">📸❓</button>
     <button class="ic" id="clip" title="צירוף קובץ קטן">📎</button>
     <button class="ic wide" id="look" title="לבקש מהרב להסתכל על המסך עכשיו">👀 הסתכל על המסך שלי</button>
     <input type="file" id="img" accept="image/*" hidden>
@@ -473,6 +486,10 @@ $('img').onchange = async () => {
     pickData = out; $('pickimg').src = out; $('pick').style.display = 'block'; scrollEnd();
   } catch (e) { sys('לא הצלחתי לפתוח את התמונה.'); }
 };
+$('shothow').onclick = () => { const h = $('shothelp'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+$('shotclose').onclick = () => { $('shothelp').style.display = 'none'; };
+$('shotpick').onclick = () => { $('shothelp').style.display = 'none'; $('img').click(); };
+if (IOS) $('shotkeys').innerHTML = 'לוחצים יחד, לחיצה קצרה, על <b>כפתור הצד</b> ועל <b>כפתור הגברת הקול</b> (במכשיר עם כפתור בית: כפתור הבית וכפתור ההפעלה). הצילום נשמר ב"תמונות".';
 $('pickcancel').onclick = () => { pickData = null; $('pick').style.display = 'none'; };
 $('picksend').onclick = () => {
   if (!pickData) return;
