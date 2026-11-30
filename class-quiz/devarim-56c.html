@@ -47,7 +47,7 @@
   .big { font-size:clamp(22px,2.8vw,38px); font-weight:800; }  .top3 { text-align:center; margin:10px auto 4px; } .top3 .tl { font-size:clamp(16px,1.8vw,24px); font-weight:700; opacity:.85; } .top3 .t { display:block; width:fit-content; margin:6px auto 0; padding:4px 22px; border-radius:999px; font-weight:800; color:#2a1b00; box-shadow:0 4px 12px rgba(0,0,0,.22); } .top3 .t1 { font-size:clamp(30px,4.2vw,58px); background:linear-gradient(90deg,#fde047,#f59e0b); } .top3 .t2 { font-size:clamp(23px,3vw,42px); background:linear-gradient(90deg,#f1f5f9,#cbd5e1); } .top3 .t3 { font-size:clamp(18px,2.2vw,30px); background:linear-gradient(90deg,#fed7aa,#d9a066); }
   .praise { display:inline-block; margin:6px auto 10px; padding:8px 22px; border-radius:999px; background:linear-gradient(90deg,#fde047,#f59e0b); color:#3b2300; font-size:clamp(22px,2.6vw,36px); font-weight:800; box-shadow:0 6px 18px rgba(0,0,0,.25); animation:praiseIn .7s cubic-bezier(.2,1.6,.4,1) both; }
   @keyframes praiseIn { from { transform:scale(.3) rotate(-6deg); opacity:0; } to { transform:none; opacity:1; } }
-  .note { font-size:clamp(18px,2vw,26px); font-weight:700; }
+  .note { font-size:clamp(18px,2vw,26px); font-weight:700; line-height:1.5; }
   .note.ok { color:#86efac; } .note.bad { color:#fdba74; }
   .box { width:min(1100px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:18px 24px; font-size:clamp(18px,2.1vw,28px); line-height:1.6; text-align:right; }
   .box.m { background:#fff7e0; border-inline-start:8px solid var(--c2); }
@@ -314,7 +314,6 @@ let lastSec = -1, sndPg = -1;
 // השעון מתעדכן בלי לבנות את הדף מחדש; כשהזמן נגמר – render אחד שסוגר את התשובות.
 let wasUp = {};
 function tick() {
-  watchShift();
   const w = where(pg), el = $("tmr");
   if (!el || w.q == null || w.s !== 1) return;
   const s = secOf(w.q), l = left(w.q), up = l <= 0;
@@ -325,7 +324,7 @@ function tick() {
   lastSec = cs;
   if (up && !wasUp[w.q]) { wasUp[w.q] = 1; sfx("up"); render(); }
 }
-setInterval(tick, 250);
+setInterval(() => { tick(); watchShift(); }, 250);   // המדידה אחרי שהשעון מולא, לא לפניו
 // מפת שלבים + סרגל התקדמות: 🚩 → עיגול לכל שאלה → 🏁, "סיימתם X% · נשארו עוד Y". ציוני דרך (רבע, חצי, שלושה רבעים, סוף) – הודעה קצרה.
 function mapHtml(cur, st, pct, left) {
   return `<span class="ends">🚩</span><div class="trk"><span class="fill" style="width:calc(${pct}% - 12px * ${pct / 100})"></span>` +
@@ -434,9 +433,10 @@ function render() {
       const open = !cntRev(w.q), up = open && timeUp(w.q);
       if (open && secOf(w.q)) { startT0(w.q); h += `<div class="tmr" id="tmr"></div>`; }
       h += optsHtml(w.q, "ans").replace('class="opts ans"', up ? 'class="opts closed"' : 'class="opts ans"');
-      if (STUDENT && againNote && !up) h += `<div class="note bad">👆 הַלְּחִיצָה לֹא נִקְלְטָה – לַחֲצוּ שׁוּב עַל הַתְּשׁוּבָה</div>`;
+      // שורת הודעה אחת בלבד, בגובה קבוע: שורה נוספת ("לחצו שוב") הזיזה את התשובות 30px מתחת לעכבר (30.11.2026)
       if (STUDENT && failNote) h += `<div class="note bad">⚠ הַשְּׁלִיחָה נִכְשְׁלָה – נַסּוּ שׁוּב</div>`;
-      if (STUDENT) h += `<div class="note">${up ? (mine[w.q] != null ? "⏰ הַזְּמַן נִגְמַר – הַתְּשׁוּבָה שֶׁלְּךָ נִשְׁלְחָה" : "⏰ הַזְּמַן נִגְמַר – לֹא הִסְפַּקְתָּ לַעֲנוֹת") : mine[w.q] != null ? `✓ הַתְּשׁוּבָה נִשְׁלְחָה – אֶפְשָׁר לְשַׁנּוֹת עַד ${secOf(w.q) ? "שֶׁהַזְּמַן נִגְמָר" : "שֶׁהַמּוֹרֶה יַחְשֹׂף"}` : "בַּחֲרוּ תְּשׁוּבָה"}</div>`;
+      else if (STUDENT && againNote && !up) h += `<div class="note bad">👆 הַלְּחִיצָה לֹא נִקְלְטָה – לַחֲצוּ שׁוּב עַל הַתְּשׁוּבָה</div>`;
+      else if (STUDENT) h += `<div class="note">${up ? (mine[w.q] != null ? "⏰ הַזְּמַן נִגְמַר – הַתְּשׁוּבָה שֶׁלְּךָ נִשְׁלְחָה" : "⏰ הַזְּמַן נִגְמַר – לֹא הִסְפַּקְתָּ לַעֲנוֹת") : mine[w.q] != null ? `✓ הַתְּשׁוּבָה נִשְׁלְחָה – אֶפְשָׁר לְשַׁנּוֹת עַד ${secOf(w.q) ? "שֶׁהַזְּמַן נִגְמָר" : "שֶׁהַמּוֹרֶה יַחְשֹׂף"}` : "בַּחֲרוּ תְּשׁוּבָה"}</div>`;
       who = whoHtml(true);
     }
     if (w.s === 2) {
@@ -462,6 +462,7 @@ function render() {
   $("who").classList.toggle("hidden", !who);
   classMap(); layout(!!who);
   fitStage(w.s === 1 || w.s === 2);   // אחרי layout: גובה האזור כבר סופי
+  watchShift();                        // מודדים רק כשהדף סופי (שעון מלא, פס שמות, התאמה למסך)
   $("cnt").textContent = (pg + 1) + " מִתּוֹךְ " + PAGES;
   $("prv").disabled = pg <= 0; $("nxt").disabled = pg >= PAGES - 1;
 }
