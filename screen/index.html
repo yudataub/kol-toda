@@ -542,6 +542,7 @@ function showTest(d){
     '\nרענון התוכן הבא בעוד: '+Math.floor(left/60)+':'+two(left%60)+
     '\nטעינה אחרונה: '+lastLoad+
     '\nמקור התוכן: '+cfgSource+
+    '\nהדף שמור במכשיר: '+pageState+
     '\nקבצים בזיכרון המכשיר: '+mediaState()+
     '\nסרטון אחרון: '+lastVideo+
     '\nמנגינה: '+mState+(audio&&mList.length&&!audio.paused?' ('+Math.floor(audio.currentTime)+' שנ׳)':'');
@@ -552,6 +553,15 @@ try{
   var saved=localStorage.getItem(LS_KEY),sc=saved?parseCfg(saved):null;
   if(sc)useCfg(saved,sc,'עותק שמור במכשיר');      // מוצג מיד, עוד לפני שהרשת עונה
 }catch(e){}
+// הדף עצמו נשמר במכשיר (sw.js), כדי שייפתח גם כשהסטרימר נטען בלי אינטרנט (30.11.2026)
+var pageState='לא נבדק';
+try{
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/screen/sw.js',{scope:'/screen/'}).then(function(){
+      pageState=navigator.serviceWorker.controller?'כן (נפתח גם בלי אינטרנט)':'נרשם – יעבוד מהטעינה הבאה';
+    },function(e){pageState='נכשל: '+((e&&e.message)||e);});
+  }else pageState='המכשיר לא תומך';
+}catch(e){pageState='נכשל';}
 loadConfig();
 tick();
 setInterval(tick,1000);
