@@ -32,6 +32,9 @@ h1,h2,h3{margin:0}
 .bar img{width:46px;height:46px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .bar h1{font-family:'Suez One',Georgia,serif;font-weight:400;font-size:26px;flex:1;letter-spacing:.2px}
 .gchip{font:700 15px Heebo,sans-serif;color:#fff;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.4);border-radius:999px;padding:7px 14px;cursor:pointer}
+.hello{max-width:640px;margin:12px auto -6px;font-weight:800;font-size:21px}
+.hello small{font-weight:500;font-size:15px;opacity:.9}
+.hello[hidden]{display:none}
 .crowns{max-width:640px;margin:12px auto 0;font-size:15.5px;opacity:.95;min-height:24px}
 .crowns b{color:var(--goldhi)}
 main{max-width:640px;margin:-34px auto 0;padding:0 14px calc(96px + var(--sab));position:relative;z-index:1}
@@ -138,6 +141,7 @@ body.open .sheet{transform:none;visibility:visible;transition:transform .25s cub
     <h1>פניני הפרשה</h1>
     <button class="gchip" id="gchip" type="button" aria-label="החלפת כיתה"></button>
   </div>
+  <div class="hello" id="hello" hidden></div>
   <div class="crowns" id="crowns"></div>
 </header>
 
@@ -617,6 +621,10 @@ var GN = {}; D.grades.forEach(function(g){ GN[g[0]] = g[1]; });
 var inApk = /PnineiApp/.test(navigator.userAgent);
 var standalone = inApk || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 var grade = get(LS_G); if (!GN[grade]) grade = null;
+// התלמיד שנרשם באחד המבדקים (המבדקים שומרים uq_student: שם, כיתה כמו "ג1", בית ספר) - השם מוצג למעלה
+function student(){ try { var st = JSON.parse(get('uq_student') || 'null'); return st && st.name ? st : null; } catch (e) { return null; } }
+function gradeOf(st){ var l = st && st.cls ? String(st.cls).charAt(0) : '', k = null; D.grades.forEach(function(g){ if (g[1] === l) k = g[0]; }); return k; }
+if (!grade && gradeOf(student())) { grade = gradeOf(student()); set(LS_G, grade); }
 
 // --- כתרים שנאספו במכשיר הזה (המבדקים שומרים pninei-pass-<מזהה>) ---
 function passed(id){ return get('pninei-pass-' + id) === '1'; }
@@ -667,6 +675,12 @@ function block(p, g, isNow, inSheet){
 function render(){
   if (!grade) return;
   $('gchip').textContent = 'כיתה ' + GN[grade] + "' ✎";
+  var st = student(), hello = $('hello');
+  if (st) {
+    var cls = String(st.cls || ''), num = cls.slice(1);
+    hello.innerHTML = 'שלום, ' + esc(st.name) + '! 👋' + (cls ? ' <small>כיתה ' + esc(cls.charAt(0)) + "'" + esc(num) + (st.school ? ' · ' + esc(st.school) : '') + '</small>' : '');
+    hello.hidden = false;
+  } else hello.hidden = true;
   var n = crownCount();
   $('crowns').innerHTML = n ? 'אספת כבר <b>' + n + (n === 1 ? ' כתר' : ' כתרים') + '</b> ' + (n > 6 ? '👑 × ' + n : new Array(n + 1).join('👑')) + ' – ממשיכים!' : 'כל מבדק שעוברים מוסיף כתר 👑 לכיתה שלך';
   var w = thisWeek();
