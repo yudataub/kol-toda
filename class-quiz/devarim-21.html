@@ -415,15 +415,14 @@ function bgFor(p) {
   if (w.peer) return B.peer || B.cover || "";
   return (CQ.qs[w.q] && CQ.qs[w.q].bg) || B.cover || "";
 }
-let bgCur = "";
+let bgCur = "", bgPre = "";
 function bgApply(src) {
   const el = $("bg"), u = bgOk() ? src : "";
-  document.body.classList.toggle("hasbg", !!u);
   if (u === bgCur) return;
   bgCur = u;
-  if (!u) { el.classList.remove("on"); return; }
+  if (!u) { el.classList.remove("on"); document.body.classList.remove("hasbg"); return; }
   const im = new Image();
-  im.onload = () => { if (bgCur !== u) return; el.style.backgroundImage = `url("${u}")`; el.classList.add("on"); };
+  im.onload = () => { if (bgCur !== u) return; el.style.backgroundImage = `url("${u}")`; el.classList.add("on"); document.body.classList.add("hasbg"); };
   im.src = u;
 }
 function bgSync() {
@@ -431,7 +430,7 @@ function bgSync() {
   const p = SOLO ? (SOLO.q >= N ? PAGES - 1 : 1 + 4 * SOLO.q) : pg;
   bgApply(bgFor(p));
   const nx = bgFor(Math.min(p + 4, PAGES - 1));   // טוען מראש את התמונה של השאלה הבאה
-  if (nx && bgOk()) new Image().src = nx;
+  if (nx && nx !== bgPre && bgOk()) { bgPre = nx; new Image().src = nx; }
 }
 function render() {
   sndIcon();
@@ -695,12 +694,13 @@ window.KolQuiz = {
       run = r; loadMine();
       if (early) { Object.assign(mine, early); saveMine(); }
     }
+    if (d.me == null && L.me) d.me = L.me;   // עדכון שלא דרך התוכנה (?class= בקישור המוצמד) – לא שוכחים מי אני
     L = d; render();
   }
 };
 // בתוך הלוח של המורה (תצוגה מקדימה / מקרן): מודיעים מה התשובות הנכונות, ומקבלים עמוד ונתונים חיים.
 if (window.parent !== window) {
-  const hello = () => { try { window.parent.postMessage({ kolCQ: { id: CQ.id, t: CQ.title, N, c: CQ.qs.map(Q => Q.c), pod: !!CQ.pod, pr: PEER ? 1 : 0, lb: LB(CQ.qs[0] || {}), sec: CQ.qs.map((Q, i) => secOf(i)) } }, "*"); } catch (e) {} };
+  const hello = () => { try { window.parent.postMessage({ kolCQ: { id: CQ.id, t: CQ.title, N, c: CQ.qs.map(Q => Q.c), pod: !!CQ.pod, pr: PEER ? 1 : 0, lb: LB(CQ.qs[0] || {}), sec: CQ.qs.map((Q, i) => secOf(i)), bg: CQ.bg || CQ.qs.some(Q => Q.bg) ? 1 : 0 } }, "*"); } catch (e) {} };
   hello(); setTimeout(hello, 1500);
   addEventListener("message", e => {
     const d = e.data && e.data.kolCQ;
