@@ -16,6 +16,11 @@
 (function () {
   var API_URL = "https://script.google.com/macros/s/AKfycbwxMBxKv7Cl1DvmuBsfnfexPr9FHRNBD6GU-vyRNRHeBsTyxfi99rU9CMPocAT291Na/exec";
   var HOME = (location.pathname.indexOf("/parasha-games/") !== -1 ? "" : "../parasha-games/") + "index.html";
+  // מָדוֹרִים (2.12.2026, הַמִּשְׁתַּמֵּשׁ): כָּל מִשְׂחָק בַּמָּדוֹר מְקַבֵּל לוּחַ "כָּל חִידוּנֵי הַמָּדוֹר" (סְכוּם הַנְּקֻדּוֹת בְּכֻלָּם) וְקִשּׁוּר חֲזָרָה לַמָּדוֹר
+  var GROUPS = [
+    { e: "🕎", t: "חֲנֻכָּה", home: "https://www.kol-toda.co.il/t/chanuka.html#ch_games", games: "gf3ec4456a64a g0964d37170c1 ge7b6b18c2ce3 g65cf051a2c96 g49214d77036c g18c13b3df128 g421d089492d1 gc5f9efd0509e ga62c72af25e9 gfb0eedfb379d g3051d09cc6e4 gee753b3544e8 gbd7c0abe52b2 g206d0273029e g73e47fffbce2 g4ad9c60742c8 g932d933bed23 g21c537ca6b3c g98589d1d0f55 g3939f3707413 g04c46f59b7db g3292bd92eb60" }
+  ];
+  function group() { for (var i = 0; i < GROUPS.length; i++) if ((" " + GROUPS[i].games + " ").indexOf(" " + G.id + " ") !== -1) return GROUPS[i]; return null; }
   var PER_RIGHT = 10, DEFAULT_NAME = "תַּלְמִיד יָקָר";
   var GR = { a: "א", b: "ב", c: "ג", d: "ד", e: "ה", f: "ו", g: "ז", h: "ח" };
 
@@ -456,6 +461,8 @@
   function boards() {
     var m = me(), isMe = function (r) { return real(m) && nk(r.name) === nk(m.name) && nk(r.cls) === nk(m.cls) && nk(r.school) === nk(m.school); };
     if (G.id) fill("ktBGame", API_URL + "?action=board&limit=10&game=" + encodeURIComponent(G.id), function (r) { return li(r, r.score, isMe(r)); });
+    var gr = group();
+    if (gr) fill("ktBGrp", API_URL + "?action=points&limit=10&games=" + encodeURIComponent(gr.games.split(" ").join(",")), function (r) { return li(r, r.points, isMe(r)); });
     fill("ktBAll", API_URL + "?action=points&limit=10", function (r) { return li(r, r.points, isMe(r)); });
     fill("ktBCls", API_URL + "?action=classes&limit=10", function (r) { return li(r, r.avg, real(m) && nk(r.cls) === nk(m.cls) && nk(r.school) === nk(m.school)); });
   }
@@ -472,9 +479,11 @@
     if (real(m)) h += '<p class="sub">' + b.c.e + " הַדַּרְגָּה שֶׁלְּךָ: <b>" + b.c.n + "</b> · ⭐ " + tp + " נְקֻדּוֹת בְּכָל הַמִּשְׂחָקִים" +
       (b.nx ? "<br>עוֹד " + (b.nx.min - tp) + " נְקֻדּוֹת לְדַרְגַּת " + b.nx.e + " " + b.nx.n : "") + "</p>";
     if (G.id) h += "<h3>🎯 בַּמִּשְׂחָק הַזֶּה</h3><ol id=\"ktBGame\"></ol>";
+    var gr = group();
+    if (gr) h += "<h3>" + gr.e + " הַכִּי הַרְבֵּה נְקֻדּוֹת – כָּל חִידוּנֵי " + gr.t + "</h3><ol id=\"ktBGrp\"></ol>";
     h += "<h3>⭐ הַכִּי הַרְבֵּה נְקֻדּוֹת – כָּל הַמִּשְׂחָקִים</h3><ol id=\"ktBAll\"></ol><h3>🏫 הַכִּתּוֹת הַמּוֹבִילוֹת</h3><ol id=\"ktBCls\"></ol>";
     h += '<div class="row">' + (isEnd ? '<button type="button" id="ktAgain">עוֹד פַּעַם 🔁</button>' : "") +
-      (G.road ? '<a href="' + esc(G.road) + '">🏰 הַדֶּרֶךְ אֶל הָאַרְמוֹן</a>' : "") + '<a class="alt" href="' + esc(G.home || HOME) + '">' + esc(G.homeTxt || "🎲 לְכָל מִשְׂחֲקֵי הַפָּרָשָׁה") + '</a><button type="button" class="alt" id="ktX">סְגִירָה</button></div>';
+      (G.road ? '<a href="' + esc(G.road) + '">🏰 הַדֶּרֶךְ אֶל הָאַרְמוֹן</a>' : "") + '<a class="alt" target="_top" href="' + esc(G.home || (gr ? gr.home : HOME)) + '">' + esc(G.homeTxt || (gr ? gr.e + " לְכָל חִידוּנֵי " + gr.t : "🎲 לְכָל מִשְׂחֲקֵי הַפָּרָשָׁה")) + '</a><button type="button" class="alt" id="ktX">סְגִירָה</button></div>';
     $("ktEndBox").innerHTML = h;
     $("ktX").onclick = function () { $("ktEnd").classList.remove("on"); };
     if ($("ktAgain")) $("ktAgain").onclick = function () { $("ktEnd").classList.remove("on"); if (typeof G.again === "function") G.again(); };
