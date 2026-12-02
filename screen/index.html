@@ -19,9 +19,50 @@ html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background
 /* אזור בטוח: 5% מכל צד */
 #safe{position:fixed;top:5vh;bottom:5vh;left:5vw;right:5vw;display:flex;flex-direction:column;overflow:hidden}
 #stage{position:relative;flex:1 1 auto;min-height:0;border-radius:2.4vh;overflow:hidden;background:var(--dark)}
-.layer{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity 1.2s ease;overflow:hidden;z-index:1}
+.layer{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;overflow:hidden;z-index:1;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .layer.on{opacity:1}
 .layer.top{z-index:2}
+.layer.over{z-index:3}
+
+/* מעברים בין שקופיות (2.12.2026). שם המעבר: "transition" בשקופית, או ברירת המחדל הכללית */
+#stage{perspective:160vh}
+.layer.fx{animation-duration:1.2s;animation-fill-mode:both;animation-timing-function:cubic-bezier(.45,0,.2,1)}
+@keyframes fxin-fade{from{opacity:0}to{opacity:1}}
+@keyframes fxin-push-l{from{transform:translateX(100%)}to{transform:none}}
+@keyframes fxout-push-l{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes fxin-push-r{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fxout-push-r{from{transform:none}to{transform:translateX(100%)}}
+@keyframes fxin-push-u{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fxout-push-u{from{transform:none}to{transform:translateY(-100%)}}
+@keyframes fxin-push-d{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes fxout-push-d{from{transform:none}to{transform:translateY(100%)}}
+@keyframes fxin-cover{from{transform:translateX(100%)}to{transform:none}}
+@keyframes fxout-uncover{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes fxin-wipe{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fxin-curtain{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fxin-split{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fxin-circle{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+@keyframes fxin-diamond{from{clip-path:polygon(50% 50%,50% 50%,50% 50%,50% 50%)}to{clip-path:polygon(50% -50%,150% 50%,50% 150%,-50% 50%)}}
+@keyframes fxin-zoom{from{transform:scale(.15);opacity:0}to{transform:none;opacity:1}}
+@keyframes fxin-fly{from{transform:scale(2.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes fxout-fly{from{transform:none;opacity:1}to{transform:scale(.5);opacity:0}}
+@keyframes fxin-flash{0%{opacity:0;filter:brightness(6)}35%{opacity:1;filter:brightness(6)}100%{opacity:1;filter:brightness(1)}}
+@keyframes fxin-dissolve{from{opacity:0;filter:blur(4vh)}to{opacity:1;filter:blur(0)}}
+@keyframes fxin-flip{0%,50%{transform:rotateY(-90deg)}100%{transform:none}}
+@keyframes fxout-flip{0%{transform:none}50%,100%{transform:rotateY(90deg)}}
+.fxin-cube{transform-origin:0 50%}.fxout-cube{transform-origin:100% 50%}
+@keyframes fxin-cube{from{transform:translateX(100%) rotateY(90deg)}to{transform:none}}
+@keyframes fxout-cube{from{transform:none}to{transform:translateX(-100%) rotateY(-90deg)}}
+@keyframes fxin-gallery{0%{transform:translateX(110%) scale(.72)}55%{transform:translateX(0) scale(.72)}100%{transform:none}}
+@keyframes fxout-gallery{0%{transform:none}45%{transform:scale(.72)}100%{transform:translateX(-110%) scale(.72)}}
+.fxin-ferris,.fxout-ferris{transform-origin:50% 260%}
+@keyframes fxin-ferris{from{transform:rotate(-28deg)}to{transform:none}}
+@keyframes fxout-ferris{from{transform:none}to{transform:rotate(28deg)}}
+@keyframes fxin-vortex{from{transform:rotate(-540deg) scale(0);opacity:0}to{transform:none;opacity:1}}
+.fxout-fall{transform-origin:50% 100%}
+@keyframes fxout-fall{0%{transform:none;opacity:1}85%{opacity:1}100%{transform:rotateX(88deg);opacity:0}}
+.fxout-peel{transform-origin:0 50%}
+@keyframes fxout-peel{0%{transform:none;opacity:1}80%{opacity:1}100%{transform:rotateY(-105deg) skewY(-6deg);opacity:0}}
 
 /* שקופית תמונה */
 .s-image{width:100%;height:100%;background:var(--dark)}
@@ -144,6 +185,7 @@ function normalize(o){
   var c={schoolName:String(o.schoolName||''),
     slideSeconds:Math.max(2,Number(o.slideSeconds)||10),
     refreshMinutes:Math.max(1,Number(o.refreshMinutes)||5),
+    transition:String(o.transition||'fade'),
     'default':slidesOf(o['default']),breaks:[],
     music:musicOf(o.defaultMusic),
     volume:Math.min(100,Math.max(0,o.musicVolume==null?60:Number(o.musicVolume)||0))/100};
@@ -272,7 +314,7 @@ function pickList(){
 }
 
 // ---------- מצגת ----------
-function secondsOf(s){return Math.max(2,Number(s.seconds)||(cfg?cfg.slideSeconds:10));}
+function secondsOf(s){return FORCE_SEC?Math.max(2,FORCE_SEC):Math.max(2,Number(s.seconds)||(cfg?cfg.slideSeconds:10));}
 function schedule(ms){clearTimeout(slideTimer);slideTimer=setTimeout(advance,ms);}
 
 function advance(){
@@ -339,6 +381,51 @@ function fit(root){
   while(sc>0.7&&inner.offsetHeight>room){sc-=0.05;root.style.fontSize=sc.toFixed(2)+'vh';}
 }
 
+// ---------- מעברים (2.12.2026) ----------
+// d = משך במ"ש; out = גם השקופית הקודמת זזה; under = החדשה מתחת, והקודמת יוצאת מעליה
+var FX={'fade':{},'cut':{d:0},'push-l':{out:1},'push-r':{out:1},'push-u':{out:1},'push-d':{out:1},
+  'cover':{},'uncover':{under:1},'wipe':{},'curtain':{},'split':{},'circle':{},'diamond':{},
+  'blinds':{},'bars':{},'checker':{d:1500},'clock':{d:1500},'zoom':{},'fly':{out:1},'flash':{d:1000},
+  'dissolve':{d:1400},'flip':{out:1,d:1300},'cube':{out:1,d:1300},'gallery':{out:1,d:1800},
+  'ferris':{out:1,d:1400},'vortex':{d:1400},'fall':{under:1,d:1300},'peel':{under:1,d:1300}};
+var FXRAND=Object.keys(FX).filter(function(k){return k!=='cut';}),lastFx='',lastFxShown='';
+var FORCE_SEC=Number((/[?&]sec=(\d+)/.exec(location.search)||[])[1])||0;  // תצוגה מקדימה: ?sec=4
+var FORCE_FX=(/[?&]fx=([a-z-]+)/.exec(location.search)||[])[1]||'';     // תצוגה מקדימה: ?fx=cube
+(function(){                                     // מעברים עם כמה חלונות: מצולע שנבנה כאן
+  var css='',N=10,f,k;
+  function pct(x){return (Math.round(x*100)/100)+'%';}
+  function frames(name,fn){
+    css+='@keyframes fxin-'+name+'{';
+    for(f=0;f<=N;f++)css+=(f*100/N)+'%{clip-path:polygon('+fn(f/N).join(',')+')}';
+    css+='}';
+  }
+  frames('blinds',function(p){var a=[],n=8,y;for(k=0;k<n;k++){y=k*100/n;
+    a.push('0 '+pct(y),'100% '+pct(y),'100% '+pct(y+p*100/n),'0 '+pct(y+p*100/n));}return a;});
+  frames('bars',function(p){var a=[],n=10,x;for(k=0;k<n;k++){x=k*100/n;
+    a.push(pct(x)+' 0',pct(x)+' 100%',pct(x+p*100/n)+' 100%',pct(x+p*100/n)+' 0');}return a;});
+  frames('checker',function(p){var a=[],back=[],R=6,C=8,r,c,q,cx,cy,w,hh;
+    for(r=0;r<R;r++)for(c=0;c<C;c++){
+      q=Math.max(0,Math.min(1,(p-((r+c)%2?0.45:0))/0.55));
+      cx=(c+.5)*100/C;cy=(r+.5)*100/R;w=q*50/C+0.001;hh=q*50/R+0.001;
+      a.push(pct(cx)+' '+pct(cy),pct(cx-w)+' '+pct(cy-hh),pct(cx+w)+' '+pct(cy-hh),pct(cx+w)+' '+pct(cy+hh),pct(cx-w)+' '+pct(cy+hh),pct(cx-w)+' '+pct(cy-hh),pct(cx)+' '+pct(cy));
+      back.unshift(pct(cx)+' '+pct(cy));
+    }
+    return a.concat(back);});
+  frames('clock',function(p){var a=['50% 50%'],M=24,t;for(k=0;k<=M;k++){t=p*2*Math.PI*k/M;
+    a.push(pct(50+80*Math.sin(t))+' '+pct(50-80*Math.cos(t)));}return a;});
+  var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+})();
+function fxOf(s){
+  var t=FORCE_FX||s.transition||(cfg&&cfg.transition)||'fade';
+  if(t==='random'){
+    var a=FXRAND.filter(function(k){return k!==lastFx;});
+    t=a[Math.floor(Math.random()*a.length)];
+  }
+  if(!FX[t])t='fade';
+  lastFx=t;return t;
+}
+function clearFx(l){l.style.animationDuration='';}
+
 function display(i,s){
   var next=layers[1-cur],prev=layers[cur];
   stopMedia(next);next.innerHTML='';
@@ -346,12 +433,25 @@ function display(i,s){
   var root=build(s);
   next.appendChild(root);
   fit(root);
+  var fx=fxOf(s),D=FX[fx],dur=D.d==null?1200:D.d;
+  clearFx(prev);clearFx(next);
   prev.className='layer on';
   next.className='layer top';
-  void next.offsetWidth;                    // מפעיל את המעבר
-  next.className='layer top on';
+  void next.offsetWidth;
+  if(!dur)next.className='layer top on';
+  else if(D.under){next.className='layer on';prev.className='layer on over fx fxout-'+fx;prev.style.animationName='fxout-'+fx;}
+  else{
+    next.className='layer top on fx fxin-'+fx;next.style.animationName='fxin-'+fx;
+    if(D.out){prev.className='layer on fx fxout-'+fx;prev.style.animationName='fxout-'+fx;}
+  }
+  next.style.animationDuration=prev.style.animationDuration=dur+'ms';
+  lastFxShown=fx;
   cur=1-cur;idx=i;
-  setTimeout(function(){if(layers[cur]===next){prev.className='layer';stopMedia(prev);prev.innerHTML='';}},1400);
+  setTimeout(function(){
+    if(layers[cur]!==next)return;
+    prev.className='layer';prev.style.animationName='';clearFx(prev);stopMedia(prev);prev.innerHTML='';
+    next.className='layer top on';next.style.animationName='';clearFx(next);
+  },dur+200);
   videoOn=s.type==='video'||s.type==='youtube';
   if(s.type==='youtube')playYouTube(root,s);
   else if(videoOn)playVideo(root.firstChild,s);
@@ -544,6 +644,7 @@ function showTest(d){
     '\nמקור התוכן: '+cfgSource+
     '\nהדף שמור במכשיר: '+pageState+
     '\nקבצים בזיכרון המכשיר: '+mediaState()+
+    '\nמעבר אחרון: '+(lastFxShown||'עוד לא')+
     '\nסרטון אחרון: '+lastVideo+
     '\nמנגינה: '+mState+(audio&&mList.length&&!audio.paused?' ('+Math.floor(audio.currentTime)+' שנ׳)':'');
 }
