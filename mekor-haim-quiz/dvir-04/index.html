@@ -3,7 +3,7 @@
 <head><link rel="icon" type="image/png" sizes="32x32" href="https://www.kol-toda.co.il/icons/quiz-32.png"><link rel="apple-touch-icon" href="https://www.kol-toda.co.il/icons/quiz-180.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="משחק כיתתי בהלכות קדיש ומניין (קיצור שולחן ערוך מקור חיים, פרקים ח–ט): מגלגלים את הקובייה, מקבלים מקרה מצויר של דביר ומחליטים אם זה לפי ההלכה.">
+    <meta name="description" content="משחק כיתתי בהלכות קדיש ומניין (קיצור שולחן ערוך מקור חיים, פרקים ח–ט): מגלגלים את הקובייה, מקבלים מקרה מצויר של דביר והחברים ומחליטים אם זה לפי ההלכה.">
     <meta property="og:image" content="https://yudataub.github.io/kol-toda-img-2/mekor-haim-quiz/dvir-04/img/case1.webp">
 <title>לומדים עם דביר: קדיש ומניין – משחק כיתתי</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&display=swap" rel="stylesheet">
@@ -69,7 +69,7 @@ h1{font-size:clamp(28px,5.4vw,58px);font-weight:900;margin:12px 0 6px;line-heigh
 <section id="home">
   <span class="tag">משחק כיתתי · האם זה לפי ההלכה?</span>
   <h1>לומדים עם דביר: קדיש ומניין</h1>
-  <p class="intro">קיצור שולחן ערוך מקור חיים, פרקים ח–ט.<br>מגלגלים את הקובייה, מקבלים מקרה מצויר של דביר – והכיתה מחליטה: האם זה לפי ההלכה?</p>
+  <p class="intro">קיצור שולחן ערוך מקור חיים, פרקים ח–ט.<br>מגלגלים את הקובייה, מקבלים מקרה מצויר של דביר והחברים – והכיתה מחליטה: האם זה לפי ההלכה?</p>
   <div class="scene"><div class="cube" id="cube">
     <div class="face f1">?</div><div class="face f2">?</div><div class="face f3">?</div>
     <div class="face f4">?</div><div class="face f5">?</div><div class="face f6">?</div>
@@ -87,7 +87,7 @@ h1{font-size:clamp(28px,5.4vw,58px);font-weight:900;margin:12px 0 6px;line-heigh
     <span class="timer"><span id="clock">01:00</span>
       <button class="btn" id="pauseBtn" onclick="pauseClock()" title="עצירה / המשך">⏸</button>
       <button class="btn" onclick="addTime(15)" title="עוד 15 שניות">+15</button></span>
-    <span><button class="btn" id="musicBtn" onclick="toggleMusic()">🎵 מוזיקת חשיבה</button>
+    <span><button class="btn" id="musicBtn" onclick="toggleMusic()" title="הפעלה / השתקה של המוזיקה">🎵 מוזיקה</button>
       <button class="btn" onclick="toggleAnswer()">🔑 תשובה למורה</button></span>
   </div>
   <div id="answer" class="hide"></div>
@@ -122,7 +122,7 @@ function pickCase(){
 function roll(){
   if (rolling) return;
   rolling = true; $('rollBtn').disabled = true;
-  stopMusic(); audio(); rollSound(4.5);
+  stopMusic(true); audio(); rollSound(4.5);
   const target = pickCase(), cube = $('cube'), faces = cube.querySelectorAll('.face');
   cube.classList.remove('landed');
   const turnsX = 4 + Math.floor(Math.random() * 3), turnsY = 5 + Math.floor(Math.random() * 3);
@@ -162,9 +162,10 @@ function openCase(n){
   $('answer').classList.add('hide');
   try { history.replaceState(null, '', '?case=' + n); } catch (e) {}
   startClock(60);
+  startMusic(n);
 }
 function goHome(){
-  stopClock(); stopMusic();
+  stopClock(); stopMusic(true);
   $('play').classList.add('hide'); $('home').classList.remove('hide');
   const cube = $('cube'); cube.classList.remove('landed');
   cube.style.transform = 'rotateX(-22deg) rotateY(32deg)';
@@ -173,7 +174,7 @@ function goHome(){
 }
 function cardMissing(){ $('card').classList.add('hide'); $('msg').classList.remove('hide'); }
 function zoomIn(){ $('zoom').classList.remove('hide'); }
-function toggleAnswer(){ $('answer').classList.toggle('hide'); }
+function toggleAnswer(){ $('answer').classList.toggle('hide'); if (!$('answer').classList.contains('hide')) stopMusic(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('zoom').classList.add('hide'); });
 
 /* ----- the clock ----- */
@@ -192,11 +193,11 @@ function startClock(s){
   }, 1000);
 }
 function stopClock(){ if (clockId) clearInterval(clockId); clockId = null; }
-function pauseClock(){ paused = !paused; $('pauseBtn').textContent = paused ? '▶' : '⏸'; }
+function pauseClock(){ paused = !paused; $('pauseBtn').textContent = paused ? '▶' : '⏸'; pauseMusic(paused); }
 function addTime(s){ secs += s; showClock(); }
 
 /* ----- sounds (Web Audio, made here) ----- */
-let ctx = null, musicId = null;
+let ctx = null;
 function audio(){
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
   if (ctx.state === 'suspended') ctx.resume();
@@ -256,22 +257,41 @@ function landSound(){             // BOOM: a deep hit, a cymbal, and a bright fa
   });
 }
 function gong(){ if (!audio()) return; const t = ctx.currentTime; tone(196, t, 1.6, 'sine', 0.35); tone(293.7, t, 1.2, 'sine', 0.15); }
-function toggleMusic(){ musicId ? stopMusic() : startMusic(); }
-function startMusic(){            // soft "thinking" pattern: a slow walking bass and a quiet tick
-  if (!audio()) return;
-  const bass = [146.8, 174.6, 196, 174.6]; let step = 0;
-  musicId = setInterval(() => {
-    const t = ctx.currentTime;
-    tone(bass[Math.floor(step / 2) % 4], t, 0.4, 'sine', 0.16);
-    tone(step % 2 ? 1500 : 1200, t, 0.03, 'square', 0.025);
-    step++;
-  }, 450);
-  $('musicBtn').textContent = '🔇 בלי מוזיקה';
+/* ----- thinking music: 20 original instrumental tunes (Google Lyria, made 3.12.2026), shared by all the games ----- */
+const TUNES = 20, OFFSET = 8;   // each game starts the list at another tune
+let song = null, fadeId = null, musicOn = true;
+try { musicOn = localStorage.getItem('dvir-music') !== 'off'; } catch (e) {}
+function tuneUrl(n){ const k = ((OFFSET + n - 1) % TUNES) + 1; return '../dvir-music/m' + String(k).padStart(2, '0') + '.mp3'; }
+function fadeTo(v, ms, done){
+  clearInterval(fadeId); if (!song) return;
+  const a = song, from = a.volume, t0 = performance.now();
+  fadeId = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (v - from) * k;
+    if (k >= 1) { clearInterval(fadeId); if (done) done(a); }
+  }, 40);
 }
-function stopMusic(){ if (musicId) clearInterval(musicId); musicId = null; $('musicBtn').textContent = '🎵 מוזיקת חשיבה'; }
+function startMusic(n){
+  stopMusic(true); if (!musicOn) return;
+  song = new Audio(tuneUrl(n)); song.loop = true; song.volume = 0;
+  song.play().then(() => fadeTo(0.55, 1500)).catch(() => {});
+}
+function stopMusic(now){
+  if (!song) return;
+  const a = song; song = null;
+  if (now) { clearInterval(fadeId); a.pause(); return; }
+  const from = a.volume, t0 = performance.now();
+  const id = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 900); a.volume = from * (1 - k); if (k >= 1) { clearInterval(id); a.pause(); } }, 40);
+}
+function pauseMusic(p){ if (song) { if (p) song.pause(); else song.play().catch(() => {}); } }
+function showMusicBtn(){ $('musicBtn').textContent = musicOn ? '🎵 מוזיקה' : '🔇 בלי מוזיקה'; }
+function toggleMusic(){
+  musicOn = !musicOn; try { localStorage.setItem('dvir-music', musicOn ? 'on' : 'off'); } catch (e) {}
+  showMusicBtn();
+  if (musicOn && current && !$('play').classList.contains('hide') && secs > 0) startMusic(current); else stopMusic();
+}
 
 /* ----- start ----- */
-drawBoard();
+drawBoard(); showMusicBtn();
 const q = parseInt(new URLSearchParams(location.search).get('case'), 10);
 if (CASES.includes(q)) openCase(q);
 </script>
