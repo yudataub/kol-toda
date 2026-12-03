@@ -699,6 +699,7 @@ function srcLinks(src){
     var ch=pl.match(/פרק(?:ים)?\s+([א-ת"'״׳]+)/), v=pl.match(/פסוק(?:ים)?\s+([א-ת"'״׳]+)(?:\s*[–-]\s*([א-ת"'״׳]+))?/);
     if(!ch) return escapeHtml(part);
     var c=hebNum(ch[1]), h=v?"#v-"+c+"-"+hebNum(v[1])+(v[2]?"-"+hebNum(v[2]):""):"#ch-"+c;
+    if(QUIZ.mkp){ var mk=QUIZ.mkp[c+":"+(v?hebNum(v[1]):1)]; if(mk) return '<a href="'+mk+'" target="_blank" rel="noopener" title="לַפָּסוּק בְּמַאֲגַר סִפְרֵי הַקֹּדֶשׁ">'+escapeHtml(part)+"</a>"; }   // 27.11.2026: החומשים לפי פרשות
     return '<a href="'+QUIZ.vurl+h+'" target="_blank" rel="noopener" title="לַפָּסוּק בַּחֻמָּשׁ">'+escapeHtml(part)+"</a>";
   }).join(";");
   if(!QUIZ.sefer) return escapeHtml(src);
@@ -1149,6 +1150,17 @@ function applyLayout() {
   fitPic();
 }
 function fitPic() {
+  /* לוחות עם אזורי לחיצה (רמה א׳): כל התמונה, כולל פס התשובות שבתחתיתה, נכנסת במסך בלי לגלול (בקשת המשתמש, 21.11.2026).
+     מודדים כמה מקום באמת נשאר מתחת לראש התמונה – הכותרות שמעליה משתנות בגובהן ממסך למסך */
+  var zp = $("qBody") && $("qBody").querySelector(".pic .pic-zone");
+  if (zp) {
+    var zi = zp.parentNode.querySelector("img"), zo = $("qBody").querySelector(".opts");
+    if (!zi.offsetParent) return;   // הַמָּסָךְ עוֹד מֻסְתָּר – מוֹדְדִים שׁוּב כְּשֶׁיּוֹפִיעַ
+    var below = 16 + (zo && zo.style.display !== "none" ? zo.offsetHeight + 10 : 0);
+    var zav = window.innerHeight - (zi.getBoundingClientRect().top + window.scrollY) - below;
+    zi.style.maxHeight = Math.max(200, zav) + "px";
+    return;
+  }
   var sp = $("qBody") && $("qBody").querySelector(".split"); if (!sp) return;
   var img = sp.querySelector("img.gen"), opts = sp.querySelector(".opts"); if (!img || !opts) return;
   var side = layout() === "side" || (layout() === "" && window.innerWidth >= 860);
@@ -1292,7 +1304,7 @@ function renderQuestion() {
   }).join("") + "</div>";
   if (q.img && !q.zones) body = '<div class="split">' + body + "</div>";   // תְּמוּנָה + תְּשׁוּבוֹת בְּחַלּוֹן אֶחָד (מ-6.11)
   $("qBody").innerHTML = body;
-  fitPic();
+  fitPic(); setTimeout(fitPic, 0); setTimeout(fitPic, 400);   // שׁוּב אַחֲרֵי שֶׁהַמָּסָךְ מוּצָג וְהַכּוֹתָרוֹת שֶׁמֵּעַל הִתְיַשְּׁבוּ
   var gi = $("qBody").querySelector("img.gen");
   if (gi) gi.onclick = function () { zoomPic(gi.src); };
   Array.prototype.forEach.call($("qBody").querySelectorAll(".opt"), function (b) {
@@ -2279,16 +2291,16 @@ function jrHas(o, n) { return o.done.indexOf(n) >= 0; }
 
 /* 🗺️ מַפָּה: חוֹמַת עִיר, שְׁבִיל מִתְפַּתֵּל וּשְׁמוֹנֶה תַּחֲנוֹת */
 function jrMap(o, fresh) {
-  var P = [[360, 225], [290, 205], [215, 220], [140, 200], [85, 150], [140, 110], [225, 95], [310, 60]];
-  var s = '<rect x="20" y="20" width="400" height="230" rx="18" fill="#f5e6c4"/>';
-  s += '<path d="M40 245 V45 H400 V245" fill="none" stroke="#b08850" stroke-width="10" stroke-dasharray="18 8"/>';
-  s += '<path d="M' + P.map(function (p) { return p[0] + " " + p[1]; }).join(" L") + '" fill="none" stroke="#a16207" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/>';
+  var P = JR.pts || [[360, 225], [290, 205], [215, 220], [140, 200], [85, 150], [140, 110], [225, 95], [310, 60]];   /* pts/bg: מַפָּה מִשֶּׁלָּהּ (מַסַּע הָאָבוֹת, 27.11.2026) */
+  var s = JR.bg || ('<rect x="20" y="20" width="400" height="230" rx="18" fill="#f5e6c4"/>' +
+    '<path d="M40 245 V45 H400 V245" fill="none" stroke="#b08850" stroke-width="10" stroke-dasharray="18 8"/>');
+  s += '<path d="M' + P.map(function (p) { return p[0] + " " + p[1]; }).join(" L") + '" fill="none" stroke="#a16207" stroke-width="' + (JR.r ? 3 : 5) + '" stroke-opacity="' + (JR.pathop || 1) + '" stroke-dasharray="3 9" stroke-linecap="round"/>';
   P.forEach(function (p, i) {
     var n = i + 1, on = jrHas(o, n), it = JR.items[i] || {};
-    s += '<g' + (fresh === n ? ' class="jr-new"' : "") + '><circle cx="' + p[0] + '" cy="' + p[1] + '" r="21" fill="' + (on ? "#facc15" : "#cbd5e1") + '" stroke="' + (on ? "#92400e" : "#64748b") + '" stroke-width="3"/>';
-    s += '<text x="' + p[0] + '" y="' + (p[1] + 8) + '" text-anchor="middle" font-size="' + (on ? 22 : 17) + '" fill="#334155" font-weight="700">' + (on ? (it.e || "⭐") : n) + "</text></g>";
+    s += '<g' + (fresh === n ? ' class="jr-new"' : "") + '><circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (JR.r || 21) + '" fill="' + (on ? "#facc15" : "#cbd5e1") + '" stroke="' + (on ? "#92400e" : "#64748b") + '" stroke-width="3"/>';
+    s += '<text x="' + p[0] + '" y="' + (p[1] + (JR.r ? 6 : 8)) + '" text-anchor="middle" font-size="' + (JR.r ? (on ? 17 : 13) : (on ? 22 : 17)) + '" fill="#334155" font-weight="700">' + (on ? (it.e || "⭐") : n) + "</text></g>";
   });
-  return '<svg viewBox="0 0 440 270" role="img" aria-label="מַפַּת יְרוּשָׁלַיִם">' + s + "</svg>";
+  return '<svg viewBox="0 0 440 270" role="img" aria-label="' + (JR.label || "מַפַּת יְרוּשָׁלַיִם") + '">' + s + "</svg>";
 }
 /* 🏛️ בִּנְיָן: קַו מְקֻוְקָו שֶׁל הַהֵיכָל, וְכָל שִׁעוּר מַנִּיחַ חֵלֶק בִּמְקוֹמוֹ */
 function jrBuild(o, fresh) {
@@ -2338,7 +2350,7 @@ function jrList(o, n) {
 }
 function jrRender(box, fresh, extra) {
   var o = jrGet(), n = QUIZ.num, it = JR.items[n - 1] || {}, all = JR.items.every(function (x) { return jrHas(o, x.n); });
-  var head = all ? JR.icon + " " + JR.done : jrHas(o, n) ? JR.icon + " " + JR.name + ": " + o.done.length + " מִתּוֹךְ 8" : JR.icon + " " + JR.name;
+  var head = all ? JR.icon + " " + JR.done : jrHas(o, n) ? JR.icon + " " + JR.name + ": " + o.done.length + " מִתּוֹךְ " + JR.items.length : JR.icon + " " + JR.name;
   var h = "<h3>" + head + "</h3>" + jrArt(o, fresh);
   if (jrHas(o, n) && it.msg) h += '<div class="jr-msg">' + (it.e || "") + " " + it.msg + "</div>";
   h += extra || "";
@@ -2386,7 +2398,7 @@ var _jrFinish = finish;
 finish = function () {
   _jrFinish();
   try {
-    $("cText").textContent = "סִיֵּם אֶת הַשִּׁעוּר \"" + QUIZ.title + "\" בְּ" + JR.name + "!";
+    $("cText").textContent = "סִיֵּם אֶת " + (JR.unit || "הַשִּׁעוּר") + " \"" + QUIZ.title + "\" בְּ" + JR.name + "!";
     var box = document.createElement("div");
     box.className = "jr-box";
     var msg = $("fMsg");
