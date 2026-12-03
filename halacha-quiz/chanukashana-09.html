@@ -745,6 +745,10 @@ function readRun() {
     var r = JSON.parse(store(RUN_KEY) || "null");
     if (!r || Date.now() - r.t > RUN_DAYS * 864e5 || !QUIZ.levels[r.lv]) return null;
     if (r.q > QUIZ.levels[r.lv].questions.length) return null;
+    /* 3.12.2026 (דִּוּוּחַ מֵהַכִּתָּה): בְּמַחְשֵׁב כִּתָּה – חִידוֹן שֶׁלֹּא נִגְמַר שֶׁל תַּלְמִיד אַחֵר לֹא מַמְשִׁיכִים (גַּם לֹא מֵהַסֵּפֶר),
+       אַחֶרֶת הַתַּלְמִיד הַחָדָשׁ מְקַבֵּל אֶת הַשֵּׁם וְהַנְּקֻדּוֹת שֶׁל חֲבֵרוֹ וְלֹא יָכוֹל לְהַחְלִיף. */
+    var m = JSON.parse(store("hq-me") || "null") || {};
+    if (m.name && (r.name !== m.name || (r.cls || "") !== (m.cls || "") || (r.school || "") !== (m.school || ""))) return null;
     return r;
   } catch (e) { return null; }
 }
